@@ -15,44 +15,63 @@ function makeRun(width, random, roll) {
   return new Run(width, roll);
 }
 
-test('每次离开普通地图只抽一次，低于 30% 才进入圣诞地图', () => {
-  const rolls = [.299999, .3, 0, .99];
-  let draws = 0;
-  const run = makeRun(1920, undefined, () => rolls[draws++]);
-  const route = run.route;
-  // 障碍提前查询到达时的场景，不应导致稍后的渲染帧重新抽签。
-  assert.equal(route.themeAt(209), 3);
-  for (let i = 0; i < 3; i++) {
-    run.resize(i % 2 ? 800 : 1920);
-    for (const score of [160, 170, 179.9, 180, 190, 199.99]) {
-      const {theme, next, mix} = route.at(score);
-      assert.equal(theme, 0);
-      if (score > 160) assert.equal(next, 3);
-      assert.ok(Math.abs(mix - (score - 160) / 40) < 1e-9);
-      assert.equal(route.themeAt(score), score < 180 ? 0 : 3);
+test('跑完三张普通地图才有一次雪夜机会，预取和回看都不会重复抽签',()=>{
+  let draws=0;
+  const run=makeRun(1920,undefined,()=>{draws++;return 0;});
+  const route=run.route;
+  for(const [score,theme] of [[0,0],[200,1],[209,1],[400,2],[559,2]]){
+    assert.equal(route.at(score).theme,theme);
+    assert.equal(draws,0);
+  }
+  assert.equal(route.themeAt(608),3);
+  assert.equal(draws,1);
+  const end=route.sections[3].end;
+  for(const width of [680,1920,1280]){
+    run.resize(width);
+    for(const score of [560,570,579.9,580,590,599.99]){
+      const {theme,next,mix}=route.at(score);
+      assert.equal(theme,2);
+      assert.equal(next,3);
+      assert.ok(Math.abs(mix-(score-560)/40)<1e-9);
+      assert.equal(route.themeAt(score),score<580?2:3);
     }
+    assert.equal(route.themeAt(end-20.1),3);
+    assert.equal(route.themeAt(end-20),0);
+    assert.equal(route.at(end+200).theme,1);
+    assert.equal(route.at(end+400).theme,2);
+    assert.equal(draws,1);
   }
-  assert.equal(draws, 1);
-  const end=route.sections[1].end;
-  assert.equal(route.at(400).mix, 0);
-  assert.equal(route.at(end-41).mix, 0);
-  assert.equal(route.at(end-20).mix, .5);
-  assert.equal(route.themeAt(end-20.1), 3);
-  assert.equal(route.themeAt(end-20), 1);
-  assert.equal(draws, 1);
-  // 雪夜后接回甜品，第二次抽签正好为 .30，按原顺序进入天空。
-  for (const [score, expected] of [
-    [200,3], [400,3], [600,3], [end-.01,3], [end,1],
-    [end+199.99,1], [end+200,2], [end+399.99,2], [end+400,3],
-    [end+3199.99,3], [end+3200,0]
-  ]) {
-    assert.equal(route.at(score).theme, expected, '分数 ' + score);
+  assert.equal(route.themeAt(end+600),3);
+  assert.equal(draws,2);
+  assert.equal(route.themeAt(600),3);
+  assert.equal(draws,2);
+});
+
+test('只有抽中后才减半，未中保持原概率，新一局恢复到 30%',()=>{
+  // 等于阈值时未中，下一轮略低于同一阈值才命中。
+  const rolls=[.30,.29999,.15,.14999,.075,.07499,.0375,.03749];
+  let draws=0;
+  const route=makeRun(680,undefined,()=>rolls[draws++]).route;
+  let start=0;
+  for(let i=0;i<rolls.length;i++){
+    for(let theme=0;theme<3;theme++){
+      assert.equal(route.at(start+200*theme).theme,theme);
+      assert.equal(draws,i);
+    }
+    start+=600;
+    const hit=i%2===1;
+    assert.equal(route.at(start).theme,hit?3:0);
+    assert.equal(draws,i+1);
+    if(hit)start=route.sections.at(-1).end;
+    assert.equal(route.at(start).theme,0);
+    assert.equal(draws,i+1);
   }
-  assert.equal(draws, 3);
+  const fresh=makeRun(680,undefined,()=>.29);
+  assert.equal(fresh.route.at(600).theme,3);
 });
 
 test('在不同速度进入雪夜，两次切歌之间均有约 110 秒游戏时间',()=>{
-  for(const first of [0,1,2,3,4,5,6,12]){
+  for(const first of [0,1,2,3,4,5]){
     let rolls=0;
     const run=makeRun(680,undefined,()=>rolls++===first?0:1);
     run.nextDistance=Infinity;
@@ -64,7 +83,7 @@ test('在不同速度进入雪夜，两次切歌之间均有约 110 秒游戏时
       run.step(dt);
     }
     const seconds=(exited-entered)*dt;
-    assert.ok(Math.abs(seconds-110)<.04,'第 '+(first+1)+' 张普通地图后持续 '+seconds+' 秒');
+    assert.ok(Math.abs(seconds-110)<.04,'第 '+(first+1)+' 轮普通地图后持续 '+seconds+' 秒');
   }
 });
 

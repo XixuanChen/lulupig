@@ -1,24 +1,26 @@
-// 关卡距离用分数表示。普通场景轮换时有机会插入一段圣诞雪夜。
+// 关卡距离用分数表示。果园、糖果镇、云海轮换一遍后才有机会进入雪夜。
 // 背景与屏幕外提前生成的障碍共用一份路线，每个切换点只抽一次。
 class Route {
   static regular = 200;
   static fade = 40;
   static holiday = 3;
-  static chance = .30;
+  static initialChance = .30;
   static holidaySeconds = 110;
 
   constructor(roll) {
     this.roll = roll;
     this.sections = [{theme:0, end:Route.regular}];
-    this.nextRegular = 1;
+    this.holidayChance = Route.initialChance;
   }
 
   append() {
     const last = this.sections[this.sections.length-1];
-    const holiday = last.theme !== Route.holiday && this.roll() < Route.chance;
-    const theme = holiday ? Route.holiday : this.nextRegular;
+    // 只有云海结束时抽一次。未命中和离开雪夜都回到果园。
+    const holiday = last.theme===2 && this.roll()<this.holidayChance;
+    const theme = holiday ? Route.holiday : (last.theme<2 ? last.theme+1 : 0);
     let end=last.end+Route.regular;
     if(holiday){
+      this.holidayChance/=2;
       // 两次换曲都在渐变中点。按每秒中间的跑速估算这段时间的路程，
       // 提前确定终点，让屏幕外生成的障碍和实际经过时的场景保持一致。
       let distance=(last.end-Route.fade/2)*44;
@@ -28,7 +30,6 @@ class Route {
       end=Math.round(distance/44)+Route.fade/2;
     }
     this.sections.push({theme,end});
-    if (!holiday) this.nextRegular = (this.nextRegular+1)%3;
   }
 
   at(score) {

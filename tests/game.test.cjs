@@ -192,7 +192,7 @@ test('四张地图的地面和飞行图案各有十二种，实际绘制数量�
   assert.equal(ground.size,12);
   assert.equal(sprites.size,12);
 });
-for(const holiday of [false,true])test((holiday?'首段后触发圣诞':'普通三图循环')+'，低空障碍只在首次出现时短暂提示',()=>{
+for(const holiday of [false,true])test((holiday?'三图轮换后触发圣诞':'普通三图循环')+'，低空障碍只在首次出现时短暂提示',()=>{
   const {game,stepFrame,press,down,duckHints,images}=start(30);
   let rolls=0;
   game.run=new game.run.constructor(game.W,()=>holiday&&rolls++===0 ? 0 : .99);
@@ -200,7 +200,7 @@ for(const holiday of [false,true])test((holiday?'首段后触发圣诞':'普通�
   let flights=0, hintsAfterFirst=0;
   const order=[];
   // 完整跑过 110 秒的雪夜，再检查能否回到普通地图轮换。
-  for(let i=0;i<30*(holiday?141:68);i++){
+  for(let i=0;i<30*(holiday?170:68);i++){
     const run=game.run;
     const low=run.obstacles.some(o=>o.air&&o.x+o.span>run.x-150&&o.x-run.x<=run.speed*.36);
     if(low!==run.ducking){
@@ -217,9 +217,10 @@ for(const holiday of [false,true])test((holiday?'首段后触发圣诞':'普通�
     const layers=images.filter(pic=>pic.h===720);
     assert.equal(layers.length,mix>0?2:1);
     if(run.score<500)assert.equal(duckHints.size,0);
+    if(holiday&&order.length===5)break;
   }
   assert.ok(game.run.score>800);
-  assert.deepEqual(order,holiday?[0,3,1,2]:[0,1,2,0,1]);
+  assert.deepEqual(order,holiday?[0,1,2,3,0]:[0,1,2,0,1]);
   assert.ok(flights>=2);
   assert.ok(hintsAfterFirst>0);
   assert.equal(duckHints.size,hintsAfterFirst);

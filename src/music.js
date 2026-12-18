@@ -17,7 +17,7 @@ class GameMusic {
     this.current.play().catch(()=>{});
   }
 
-  switchTo(track,fromStart=false) {
+  switchTo(track) {
     if(this.current){
       this.current.volume=0;
       this.current.pause();
@@ -25,14 +25,14 @@ class GameMusic {
     this.current=track;
     if(!track)return;
     track.volume=0;
-    // 开局和进入雪夜时从头播放，回到普通地图时保留原来的播放位置。
-    if(fromStart)track.currentTime=0;
+    // 暂停时浏览器会保留曲目进度，切回时直接续播。
     this.play();
   }
 
   start() {
     this.deathGain=null;
-    this.switchTo(this.normal,true);
+    for(const track of [this.normal,this.holiday])if(track)track.currentTime=0;
+    this.switchTo(this.normal);
   }
 
   update({mode,phase,run}) {
@@ -47,7 +47,7 @@ class GameMusic {
     const {theme,next,mix}=run.scene;
     const holiday=(mix<.5?theme:next)===Route.holiday;
     const track=holiday?this.holiday:this.normal;
-    if(track!==this.current)this.switchTo(track,holiday);
+    if(track!==this.current)this.switchTo(track);
     if(!track)return;
     const changing=(theme===Route.holiday)!==(next===Route.holiday);
     const gain=changing?ease(Math.abs(2*mix-1)):1;
