@@ -1,51 +1,62 @@
-// 关卡距离用分数表示。果园、糖果镇、云海轮换一遍后才有机会进入雪夜。
-// 背景与屏幕外提前生成的障碍共用一份路线，每个切换点只抽一次。
+// end 是实际换图、换歌的分数。画面在它前后各渐变 20 分。
+// 背景与屏幕外提前生成的障碍共用一份路线，每个切换点只决定一次。
 class Route {
   static regular = 200;
   static fade = 40;
   static holiday = 3;
+  static firstHoliday = 1000;
+  static regularsPerRoll = 3;
   static initialChance = .30;
   static holidaySeconds = 110;
 
   constructor(roll) {
     this.roll = roll;
     this.sections = [{theme:0, end:Route.regular}];
+    this.nextRegular = 1;
+    this.nextCheck = Route.firstHoliday;
     this.holidayChance = Route.initialChance;
   }
 
   append() {
-    const last = this.sections[this.sections.length-1];
-    // 只有云海结束时抽一次。未命中和离开雪夜都回到果园。
-    const holiday = last.theme===2 && this.roll()<this.holidayChance;
-    const theme = holiday ? Route.holiday : (last.theme<2 ? last.theme+1 : 0);
-    let end=last.end+Route.regular;
+    const start = this.sections[this.sections.length-1].end;
+    const due = start===this.nextCheck;
+    const guaranteed = start===Route.firstHoliday;
+    const holiday = guaranteed || (due && this.roll()<this.holidayChance);
+    const theme = holiday ? Route.holiday : this.nextRegular;
+    let end;
     if(holiday){
-      this.holidayChance/=2;
+      if(!guaranteed)this.holidayChance/=2;
       // 两次换曲都在渐变中点。按每秒中间的跑速估算这段时间的路程，
       // 提前确定终点，让屏幕外生成的障碍和实际经过时的场景保持一致。
-      let distance=(last.end-Route.fade/2)*44;
+      let distance=start*44;
       for(let i=0;i<Route.holidaySeconds;i++){
         distance+=Run.pace(distance+Run.pace(distance)/2);
       }
-      end=Math.round(distance/44)+Route.fade/2;
+      end=Math.round(distance/44);
+    }else{
+      this.nextRegular=(this.nextRegular+1)%3;
+      end=start+Route.regular;
     }
+    // 离开雪夜或抽签未中后，累计三段普通地图再抽，与地图编号无关。
+    if(due)this.nextCheck=(holiday?end:start)+Route.regularsPerRoll*Route.regular;
     this.sections.push({theme,end});
   }
 
   at(score) {
     const sections = this.sections;
-    while (score >= sections[sections.length-1].end - Route.fade) this.append();
+    const half=Route.fade/2;
+    while (score >= sections[sections.length-1].end - half) this.append();
     // 向前预取后，实际画面通常在倒数第一或第二段。
     let i = sections.length-1;
-    while (i>0 && score<sections[i-1].end) i--;
-    const {theme,end} = sections[i];
-    const mix = Math.max(0,(score-end+Route.fade)/Route.fade);
-    return {theme, next:sections[i+1]?.theme ?? theme, mix};
+    while (i>0 && score<sections[i-1].end+half) i--;
+    const {theme:from,end} = sections[i];
+    const next=sections[i+1]?.theme ?? from;
+    const mix=Math.max(0,(score-end+half)/Route.fade);
+    return {theme:score<end?from:next,from,next,mix};
   }
 
   themeAt(score) {
-    const {theme,next,mix} = this.at(score);
-    return mix >= .5 ? next : theme;
+    return this.at(score).theme;
   }
 }
 

@@ -44,12 +44,11 @@ class GameMusic {
       if(phase>=.38)this.switchTo(null);
       return;
     }
-    const {theme,next,mix}=run.scene;
-    const holiday=(mix<.5?theme:next)===Route.holiday;
-    const track=holiday?this.holiday:this.normal;
+    const {theme,from,next,mix}=run.scene;
+    const track=theme===Route.holiday?this.holiday:this.normal;
     if(track!==this.current)this.switchTo(track);
     if(!track)return;
-    const changing=(theme===Route.holiday)!==(next===Route.holiday);
+    const changing=(from===Route.holiday)!==(next===Route.holiday);
     const gain=changing?ease(Math.abs(2*mix-1)):1;
     const level=Number(track.dataset?.level)||.55;
     track.volume=level*gain*(mode==='enter'?ease(phase/.24):1);

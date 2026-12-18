@@ -9,7 +9,7 @@ const code = ['run', 'display', 'music'].map(name =>
   fs.readFileSync(path.join(__dirname, '../src', name + '.js'), 'utf8')
 ).join('\n');
 const { Run, Route, GameMusic } = vm.runInNewContext(code + '\n({Run,Route,GameMusic})', {makeTitle() {}});
-const firstSnow = Route.regular * 3;
+const firstSnow = 1000;
 
 function track() {
   return {
@@ -40,7 +40,7 @@ test('普通地图间换景不重播，也不改变音量', () => {
   const gain = normal.gain;
   assert.ok(gain > 0);
   normal.currentTime = 14;
-  for (const score of [160, 175, 180, 195, 201, 380, 580]) {
+  for (const score of [180,195,200,201,220,400,600,800,980]) {
     at(score);
     assert.equal(normal.gain, gain);
     assert.equal(normal.currentTime, 14);
@@ -48,41 +48,53 @@ test('普通地图间换景不重播，也不改变音量', () => {
   assert.equal(normal.starts.length, 1);
 });
 
-test('每轮三张普通地图后进出雪夜，曲目在静音时切换，各自续播', () => {
+test('首次到 1000 分才切入圣诞曲，不用抽签', () => {
+  const {normal,holiday,at}=setup(()=>assert.fail('首次雪夜不应抽签'));
+  at(999.99);
+  assert.ok(!normal.paused && holiday.paused);
+  assert.deepEqual(holiday.starts,[]);
+  at(firstSnow);
+  assert.ok(normal.paused && !holiday.paused);
+  assert.equal(holiday.gain,0);
+  assert.deepEqual(holiday.starts,[0]);
+});
+
+test('首次雪夜后再跑三张普通地图，抽中时两首曲目在静音处切换并各自续播', () => {
   const {normal, holiday, game, at} = setup();
   const {route} = game.run;
   const {sections} = route;
   // 预取到第二次圣诞，地图长度由实际路线决定，预取不能影响当前音乐。
-  for (let i=0;i<7;i++) route.themeAt(sections[i].end);
-  assert.deepEqual(Array.from(sections,s=>s.theme),[0,1,2,Route.holiday,0,1,2,Route.holiday]);
-  for (const score of [0,Route.regular,2*Route.regular]) at(score);
+  for (let i=0;i<9;i++) route.themeAt(sections[i].end);
+  assert.deepEqual(Array.from(sections,s=>s.theme),[0,1,2,0,1,Route.holiday,2,0,1,Route.holiday]);
+  assert.equal(sections[4].end,firstSnow);
+  for (const score of [0,200,400,600,800]) at(score);
   assert.deepEqual(normal.starts, [0]);
   assert.deepEqual(holiday.starts, []);
   function transition(end, from, to, seek) {
-    at(end - Route.fade);
+    at(end - Route.fade / 2);
     const before = from.gain;
-    at(end - Route.fade * .75);
+    at(end - Route.fade / 4);
     assert.ok(from.gain > 0 && from.gain < before);
     assert.ok(to.paused);
-    at(end - Route.fade / 2 + 1e-6);
+    at(end);
     assert.equal(from.paused, true);
     assert.equal(to.paused, false);
     assert.ok(to.gain < 1e-10);
     assert.equal(to.starts.at(-1), seek);
-    at(end - Route.fade * .25);
+    at(end + Route.fade / 4);
     const rising = to.gain;
     assert.ok(rising > 0);
-    at(end);
+    at(end + Route.fade / 2);
     assert.ok(to.gain > rising);
   }
   normal.currentTime = 47.25;
-  transition(sections[2].end, normal, holiday, 0);
+  transition(sections[4].end, normal, holiday, 0);
   holiday.currentTime = 109.8;
-  transition(sections[3].end, holiday, normal, 47.25);
-  at(sections[4].end);
-  at(sections[5].end);
+  transition(sections[5].end, holiday, normal, 47.25);
+  at(sections[6].end);
+  at(sections[7].end);
   normal.currentTime = 71;
-  transition(sections[6].end, normal, holiday, 109.8);
+  transition(sections[8].end, normal, holiday, 109.8);
   assert.deepEqual(holiday.starts, [0,109.8]);
   assert.deepEqual(normal.starts, [0,47.25]);
 });
@@ -102,7 +114,7 @@ test('切到后台暂停，回到前台仅恢复当前曲目', () => {
 test('换歌途中撞击从当前音量淡出，结算保持静音，重开后两首曲目都从头播放', () => {
   const {normal, holiday, music, game, at} = setup();
   normal.currentTime = 16;
-  at(firstSnow - Route.fade * .25);
+  at(firstSnow + Route.fade / 4);
   holiday.currentTime = .75;
   const before = holiday.gain;
   assert.ok(before>0);

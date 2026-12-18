@@ -371,7 +371,7 @@ function tallBackdrop(W,pad,id) {
   return tile;
 }
 function world(c,layers,W,run,time,offset,pad=0){
-  const {distance,scene:{theme,next,mix}}=run;
+  const {distance,scene:{from,next,mix}}=run;
   function draw(id,alpha) {
     layers[id]??=landscape(W,id);
     c.globalAlpha=alpha;
@@ -383,7 +383,7 @@ function world(c,layers,W,run,time,offset,pad=0){
   }
   c.save();
   c.imageSmoothingEnabled=false;
-  draw(theme,1);
+  draw(from,1);
   if(mix>0)draw(next,ease(mix));
   c.restore();
 }
