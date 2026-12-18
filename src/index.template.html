@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LULU JUMP · LULU 猪跳跳</title>
+<meta name="theme-color" content="#63c9f3">
+<meta name="description" content="和 LULU 猪一起穿过果园、糖果镇和云海。跳过地面障碍，趴低躲过飞行队列，看看能不能跑进圣诞雪夜。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LULU JUMP · LULU 猪跳跳">
+<meta property="og:description" content="你能跑到 500 分，躲过第一队飞行障碍吗？电脑和手机都能玩。">
+<meta property="og:url" content="https://xixuanchen.github.io/lulupig/">
+<meta property="og:image" content="https://xixuanchen.github.io/lulupig/docs/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LULU 猪在像素果园里向你招手">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23ffe0cd' stroke='%23905637' stroke-width='1.7'%3E%3Cpath d='M3 12Q0 10 3 3Q7 2 11 5Q16 3 21 5Q26 2 29 3Q32 10 29 12C34 24 27 29 16 29S-2 24 3 12Z'/%3E%3Cpath fill='%23f5a08a' d='M11 20a5 4.6 0 0 1 10 0Q21 22 18 22H14Q11 22 11 20Z'/%3E%3C/g%3E%3Cg fill='%23905637'%3E%3Ccircle cx='9.6' cy='15' r='1.25'/%3E%3Ccircle cx='22.4' cy='15' r='1.25'/%3E%3Ccircle cx='14' cy='19' r='.85'/%3E%3Ccircle cx='18' cy='19' r='.85'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+* { box-sizing:border-box }
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#a9e9ff}
+body{display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:800 22px "Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;color:#633a37}
+canvas{display:block;position:absolute;inset:0}
+[hidden]{display:none!important}
+#hint,button{
+  margin:0;position:absolute;left:50%;top:var(--line,83%);display:flex;
+  transform:translate(-50%,-50%) scale(var(--scale,1));
+  align-items:center;justify-content:center;white-space:nowrap
+}
+#hint{
+  gap:14px;letter-spacing:2px;
+  text-shadow:0 2px 0 #eeffa6,1px 0 0 #effea9,-1px 0 0 #effea9,0 -1px 0 #effea9;
+  transition:opacity .16s;pointer-events:none
+}
+#hint.away{opacity:0}
+.touchHint{display:none}
+@media (pointer:coarse){
+  #hint .keyboardHint{display:none}
+  #hint .touchHint{display:flex;flex-direction:column;align-items:center;gap:13px}
+  #hint .touchHint small{font-size:20px;letter-spacing:1px}
+}
+.keyboardHint{display:flex;align-items:center;gap:14px}
+kbd,button{
+  font:inherit;color:#633a37;position:relative;
+  background:#fffbee;border:3px solid #703f3f;border-radius:10px;
+  text-shadow:none;letter-spacing:2px;
+  box-shadow:inset 0 -6px 0 #f7d69f,inset 0 3px 0 white,0 3px 0 #6e484474;
+}
+kbd{padding:5px 20px 10px 22px;line-height:30px}
+button{
+  position:absolute;top:50%;cursor:pointer;font-size:24px;
+  padding:13px 27px 19px 29px;gap:13px;
+  background:#fff4d5;box-shadow:inset 0 -7px 0 #ffc77e,inset 0 4px 0 #fffcf5,0 4px 0 #703f3f55,0 0 0 4px #fffdf6;
+}
+button:hover,button:focus-visible{background:#fffcea;outline:none}
+button:active{padding-top:17px;padding-bottom:15px;box-shadow:inset 0 -4px 0 #ffc77e,0 0 0 4px white}
+</style>
+</head>
+<body>
+<canvas aria-label="LULU 猪跳跳。空格键开始和跳跃，按住向下方向键蹲下。触屏时轻点右半屏跳跃，按住左半屏趴下。"></canvas>
+<div id="hint">
+  <span class="keyboardHint">按下 <kbd>空格</kbd> 开始</span>
+  <span class="touchHint"><kbd>轻触开始</kbd><small>按住左侧趴下　轻点右侧跳跃</small></span>
+</div>
+<button type="button" id="again" hidden>
+  <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4v6h6"/><path d="M3.5 9a9 9 0 1 1 .6 7"/></svg>
+  重新来过
+</button>
+<noscript>请在浏览器中启用 JavaScript 来玩 LULU 猪跳跳。</noscript>
+{{music}}
+<script>
+'use strict';
+{{game}}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# 本地原始素材与试听页。正式单页已包含播放所需的两首音频。
+/music/*.m4a
+/music/*.mp3
+/music/*.wav
+/music/*.flac
+/music/*.ogg
+/music-preview.html
+/src/lulu.png
+/src/sprite-prompt.txt
+/node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*

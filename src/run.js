@@ -1,0 +1,181 @@
+// 关卡距离用分数表示。普通场景轮换时有机会插入一段圣诞雪夜。
+// 背景与屏幕外提前生成的障碍共用一份路线，每个切换点只抽一次。
+class Route {
+  static regular = 200;
+  static fade = 40;
+  static holiday = 3;
+  static chance = .30;
+
+  constructor(roll) {
+    this.roll = roll;
+    this.sections = [{theme:0, end:Route.regular}];
+    this.nextRegular = 1;
+  }
+
+  append() {
+    const last = this.sections[this.sections.length-1];
+    const holiday = last.theme !== Route.holiday && this.roll() < Route.chance;
+    const theme = holiday ? Route.holiday : this.nextRegular;
+    const length = Route.regular * (holiday ? 2 : 1);
+    this.sections.push({theme, end:last.end + length});
+    if (!holiday) this.nextRegular = (this.nextRegular+1)%3;
+  }
+
+  at(score) {
+    const sections = this.sections;
+    while (score >= sections[sections.length-1].end - Route.fade) this.append();
+    // 向前预取后，实际画面通常在倒数第一或第二段。
+    let i = sections.length-1;
+    while (i>0 && score<sections[i-1].end) i--;
+    const {theme,end} = sections[i];
+    const mix = Math.max(0,(score-end+Route.fade)/Route.fade);
+    return {theme, next:sections[i+1]?.theme ?? theme, mix};
+  }
+
+  themeAt(score) {
+    const {theme,next,mix} = this.at(score);
+    return mix >= .5 ? next : theme;
+  }
+}
+
+// 世界坐标以像素计，y 从脚底朝上。每一局都从静止、可起跳的状态开始。
+class Run {
+  static sizes = [[60, 53], [80, 64], [64, 85]];
+  static gravity = 2 * 175 / (0.365 ** 2);
+  static pace(distance) {
+    return Math.min(770, 440 + distance / 120);
+  }
+
+  constructor(width, roll = Math.random) {
+    this.route = new Route(roll);
+    this.distance = 0;
+    this.y = this.vy = 0;
+    this.dead = false;
+    this.obstacles = [];
+    this.holdDown = false;
+    this.groups = this.flights = this.sinceFlight = 0;
+    this.nextFlyer = Array.from({length:4},()=>Math.floor(Math.random()*3));
+    this.flightWidths = [1, 2, 3];
+    this.resize(width);
+    this.nextDistance = 1340; // 第一处障碍约三秒后到达
+  }
+
+  get score() { return Math.floor(this.distance / 44); }
+  get scene() { return this.route.at(this.distance / 44); }
+  get speed() { return Run.pace(this.distance); }
+  get ducking() { return this.holdDown && this.y===0 && this.vy===0 && !this.dead; }
+
+  duck(held) {
+    if(!this.dead)this.holdDown=held;
+  }
+
+  resize(width) {
+    // 保持所有障碍与角色的距离，缩放窗口不会改变起跳时机。
+    const x = width * 0.18;
+    for (const o of this.obstacles) o.x += x - this.x;
+    this.width = width;
+    this.x = x;
+  }
+
+  jump() {
+    if (this.dead || this.ducking || this.y > 0 || this.vy > 0) return false;
+    this.vy = Run.gravity * 0.365;
+    return true;
+  }
+
+  // 将相邻障碍作为一个整体排布，碰撞时仍按每个物体各自的高度判断。
+  groundGroup(at) {
+    const roll=Math.random();
+    let n=1;
+    if(this.groups===1) n=2;
+    else if(at>=140 && (this.groups===6 || roll<.24)) n=3;
+    else if(this.groups>1 && roll<.58) n=2;
+    const type=this.groups===0?0:Math.floor(Math.random()*3);
+    const scale=[0,1,.89,.76][n];
+    const parts=[];
+    let w=0,h=0;
+    for(let i=0;i<n;i++) {
+      const id=i>0&&Math.random()<.48?Math.floor(Math.random()*3):type;
+      const [pw,ph]=Run.sizes[id].map(k=>Math.round(k*scale));
+      parts.push({dx:w+pw/2,w:pw,h:ph,type:id});
+      w+=pw+2;
+      h=Math.max(h,ph);
+    }
+    w-=2;
+    for(const part of parts)part.dx-=w/2;
+    return {w,h,type,parts};
+  }
+
+  flightGroup(theme) {
+    // 各地图独立轮换三个品种。前三队由短到长，之后每三队打乱一次顺序。
+    const variant=this.nextFlyer[theme];
+    this.nextFlyer[theme]=(variant+1)%3;
+    if(!this.flightWidths.length)this.flightWidths=[1,2,3];
+    const pick=this.flights<3 ? 0 : Math.floor(Math.random()*this.flightWidths.length);
+    const count=this.flightWidths.splice(pick,1)[0];
+    // x 表示领头飞行物中心。队尾的实际偏移还用于留出下一跳的时间。
+    const w=120,h=98,alt=90,spacing=128;
+    const birds=Array.from({length:count},(_,i)=>({dx:i*spacing,w,h,alt,variant}));
+    const span=(count-1)*spacing;
+    return {air:true,theme,variant,birds,span,w:w+span,h,intro:this.flights===0};
+  }
+
+  spawn() {
+    while (this.x + this.nextDistance - this.distance < this.width + 100) {
+      const x = this.x + this.nextDistance - this.distance;
+      // 用到达角色时的分数选主题，在 40 分渐变的中点换色。
+      const at=this.nextDistance/44;
+      const theme=this.route.themeAt(at);
+      const air=this.score>=500 && (this.flights===0 || this.sinceFlight>=4 ||
+        (this.sinceFlight>=1 && Math.random()<.36));
+      const group=air ? this.flightGroup(theme) : this.groundGroup(at);
+      this.obstacles.push({x,theme,...group});
+      if(air){
+        this.flights++;
+        this.sinceFlight=0;
+      }else{
+        this.sinceFlight++;
+      }
+      this.groups++;
+
+      // 以预计经过时的速度换算间隔，最快时仍为完整一跳留出落地余量。
+      const speed = Run.pace(this.nextDistance);
+      const difficulty = (speed - 440) / 330;
+      const seconds = 1.55 - 0.53 * difficulty + Math.random() * 0.72;
+      this.nextDistance += speed * (seconds+(air ? .16 : 0)) + (group.span || 0);
+    }
+  }
+
+  step(dt) {
+    if (this.dead || dt <= 0) return;
+    const dx = this.speed * dt;
+    this.distance += dx;
+    if (this.y > 0 || this.vy > 0) {
+      this.y += (this.vy - Run.gravity * dt / 2) * dt;
+      this.vy -= Run.gravity * dt;
+      if (this.y <= 0) this.y = this.vy = 0;
+    }
+
+    for (const o of this.obstacles) {
+      o.x -= dx;
+      const delta=o.x-this.x;
+      if(o.air) {
+        const top=this.y+(this.ducking?54:109);
+        for(const b of o.birds){
+          if(Math.abs(delta+b.dx)<b.w*.4+32 && top>b.alt+4 && this.y+9<b.alt+b.h-3) this.dead=true;
+        }
+      }else{
+        for(const part of o.parts){
+          const gap=Math.abs(delta+part.dx)-part.w*.4;
+          if((gap<28 && this.y+20<part.h)||(gap<19 && this.y+9<part.h)) this.dead=true;
+        }
+      }
+    }
+    while (this.obstacles.length) {
+      const first=this.obstacles[0];
+      if(first.x+(first.span || 0)>=-105)break;
+      this.obstacles.shift();
+    }
+    this.spawn();
+  }
+}
