@@ -2,9 +2,7 @@ const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
 const hint=document.querySelector('#hint');
 const again=document.querySelector('#again');
-const holidayAudio=document.querySelector('#holidayMusic');
-const music=new GameMusic(document.querySelector('#normalMusic'),holidayAudio,
-  Number(holidayAudio?.dataset?.cue)||0);
+const music=new GameMusic(document.querySelector('#normalMusic'),document.querySelector('#holidayMusic'));
 const recordKey='lulu.jump.v1.high';
 let best=0;
 try{best=Math.max(0,parseInt(localStorage.getItem(recordKey),10)||0);}catch{}

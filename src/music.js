@@ -1,9 +1,8 @@
 // 换图前半段把旧曲降至静音，中点换曲，后半段再恢复音量。
 class GameMusic {
-  constructor(normal,holiday,cue=0) {
+  constructor(normal,holiday) {
     this.normal=normal;
     this.holiday=holiday;
-    this.cue=cue;
     this.current=null;
     this.hidden=false;
     for(const track of [normal,holiday])if(track){
@@ -18,7 +17,7 @@ class GameMusic {
     this.current.play().catch(()=>{});
   }
 
-  switchTo(track,position) {
+  switchTo(track,fromStart=false) {
     if(this.current){
       this.current.volume=0;
       this.current.pause();
@@ -26,14 +25,14 @@ class GameMusic {
     this.current=track;
     if(!track)return;
     track.volume=0;
-    // 普通曲回来时不改播放位置。已剪到副歌的短音频从零开始。
-    if(position!=null)track.currentTime=position<track.duration||!track.duration?position:0;
+    // 开局和进入雪夜时从头播放，回到普通地图时保留原来的播放位置。
+    if(fromStart)track.currentTime=0;
     this.play();
   }
 
   start() {
     this.deathGain=null;
-    this.switchTo(this.normal,0);
+    this.switchTo(this.normal,true);
   }
 
   update({mode,phase,run}) {
@@ -48,7 +47,7 @@ class GameMusic {
     const {theme,next,mix}=run.scene;
     const holiday=(mix<.5?theme:next)===Route.holiday;
     const track=holiday?this.holiday:this.normal;
-    if(track!==this.current)this.switchTo(track,holiday?this.cue:null);
+    if(track!==this.current)this.switchTo(track,holiday);
     if(!track)return;
     const changing=(theme===Route.holiday)!==(next===Route.holiday);
     const gain=changing?ease(Math.abs(2*mix-1)):1;

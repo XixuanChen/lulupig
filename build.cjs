@@ -11,11 +11,10 @@ const preview=process.argv.includes('--preview')?require('./music/preview.cjs'):
 const output=path.join(__dirname,preview?'music-preview.html':'index.html');
 // 仓库只保留单页中的音频。没有本地原件时，重新构建沿用单页中的录音。
 let previous;
-function audio(name,cue=0,level=.55) {
+function audio(name,level=.55) {
   let format='wav', data;
   if(preview){
     data=preview[name]();
-    cue=0;
     level=.55;
   }else{
     const dir=path.join(__dirname,'music');
@@ -31,10 +30,10 @@ function audio(name,cue=0,level=.55) {
       data=Buffer.from(embedded[2],'base64');
     }
   }
-  return `<audio hidden id="${name}Music" preload="auto" data-cue="${cue}" data-level="${level}" src="data:audio/${format};base64,${data.toString('base64')}"></audio>`;
+  return `<audio hidden id="${name}Music" preload="auto" data-level="${level}" src="data:audio/${format};base64,${data.toString('base64')}"></audio>`;
 }
-// 这份圣诞录音的快节奏副歌约在 1:24.6 进入，留一秒淡入，补偿两首录音的响度差。
-const music=[audio('normal'),audio('holiday',83.6,.7)].join('\n');
+// 补偿两首录音的响度差。
+const music=[audio('normal'),audio('holiday',.7)].join('\n');
 const html = read('index.template.html')
   .replace('{{music}}', () => music)
   .replace('{{game}}', () => scripts);

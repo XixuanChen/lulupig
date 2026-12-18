@@ -5,6 +5,7 @@ class Route {
   static fade = 40;
   static holiday = 3;
   static chance = .30;
+  static holidaySeconds = 110;
 
   constructor(roll) {
     this.roll = roll;
@@ -16,8 +17,17 @@ class Route {
     const last = this.sections[this.sections.length-1];
     const holiday = last.theme !== Route.holiday && this.roll() < Route.chance;
     const theme = holiday ? Route.holiday : this.nextRegular;
-    const length = Route.regular * (holiday ? 2 : 1);
-    this.sections.push({theme, end:last.end + length});
+    let end=last.end+Route.regular;
+    if(holiday){
+      // 两次换曲都在渐变中点。按每秒中间的跑速估算这段时间的路程，
+      // 提前确定终点，让屏幕外生成的障碍和实际经过时的场景保持一致。
+      let distance=(last.end-Route.fade/2)*44;
+      for(let i=0;i<Route.holidaySeconds;i++){
+        distance+=Run.pace(distance+Run.pace(distance)/2);
+      }
+      end=Math.round(distance/44)+Route.fade/2;
+    }
+    this.sections.push({theme,end});
     if (!holiday) this.nextRegular = (this.nextRegular+1)%3;
   }
 
@@ -42,8 +52,13 @@ class Route {
 class Run {
   static sizes = [[60, 53], [80, 64], [64, 85]];
   static gravity = 2 * 175 / (0.365 ** 2);
+  static maxSpeed = 1120;
   static pace(distance) {
-    return Math.min(770, 440 + distance / 120);
+    // 前 500 分与原版一致，之后用更陡的斜率继续加速到 1300 分。
+    if(distance<=500*44)return 440+distance/120;
+    const base=440+500*44/120;
+    const progress=Math.min(1,(distance/44-500)/800);
+    return base+(Run.maxSpeed-base)*progress;
   }
 
   constructor(width, roll = Math.random) {
@@ -140,8 +155,10 @@ class Run {
 
       // 以预计经过时的速度换算间隔，最快时仍为完整一跳留出落地余量。
       const speed = Run.pace(this.nextDistance);
-      const difficulty = (speed - 440) / 330;
-      const seconds = 1.55 - 0.53 * difficulty + Math.random() * 0.72;
+      const early = Math.min(1,(speed-440)/330);
+      const late = Math.max(0,(speed-770)/(Run.maxSpeed-770));
+      // 满速时相邻地面障碍间隔 0.87～1.21 秒，一跳约 0.73 秒。
+      const seconds = 1.55-.53*early-.15*late + Math.random()*(.72-.38*late);
       this.nextDistance += speed * (seconds+(air ? .16 : 0)) + (group.span || 0);
     }
   }

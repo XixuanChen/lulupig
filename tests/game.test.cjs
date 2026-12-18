@@ -199,7 +199,8 @@ for(const holiday of [false,true])test((holiday?'首段后触发圣诞':'普通�
   press();
   let flights=0, hintsAfterFirst=0;
   const order=[];
-  for(let i=0;i<30*68;i++){
+  // 完整跑过 110 秒的雪夜，再检查能否回到普通地图轮换。
+  for(let i=0;i<30*(holiday?141:68);i++){
     const run=game.run;
     const low=run.obstacles.some(o=>o.air&&o.x+o.span>run.x-150&&o.x-run.x<=run.speed*.36);
     if(low!==run.ducking){

@@ -8,8 +8,7 @@ const vm = require('node:vm');
 const code = ['run', 'display', 'music'].map(name =>
   fs.readFileSync(path.join(__dirname, '../src', name + '.js'), 'utf8')
 ).join('\n');
-const { Run, GameMusic } = vm.runInNewContext(code + '\n({Run,GameMusic})', {makeTitle() {}});
-const cue = 81.25;
+const { Run, Route, GameMusic } = vm.runInNewContext(code + '\n({Run,Route,GameMusic})', {makeTitle() {}});
 
 function track() {
   return {
@@ -22,7 +21,7 @@ function track() {
 
 function setup(roll = () => 0) {
   const normal = track(), holiday = track();
-  const music = new GameMusic(normal, holiday, cue);
+  const music = new GameMusic(normal, holiday);
   const game = {mode: 'run', phase: 2, run: new Run(1280, roll)};
   function at(score) {
     game.run.distance = score * 44;
@@ -48,47 +47,54 @@ test('普通地图间换景不重播，也不改变音量', () => {
   assert.equal(normal.starts.length, 1);
 });
 
-test('进出圣诞都先淡出后淡入，普通曲续播，每次进入圣诞都从副歌开始', () => {
+test('进出圣诞都先淡出后淡入，普通曲续播，每次进入圣诞都从零秒开始', () => {
   const {normal, holiday, game, at} = setup();
-  game.run.route.themeAt(810); // 预取远处障碍不能影响当前音乐
+  const {route} = game.run;
+  const {sections} = route;
+  // 预取到第二次圣诞，地图长度由实际路线决定，预取不能影响当前音乐。
+  for (let i=0;i<3;i++) route.themeAt(sections[i].end);
+  assert.equal(sections[3].theme, Route.holiday);
+  at(0);
+  assert.deepEqual(holiday.starts, []);
   function transition(end, from, to, seek) {
-    at(end - 40);
+    at(end - Route.fade);
     const before = from.gain;
-    at(end - 30);
+    at(end - Route.fade * .75);
     assert.ok(from.gain > 0 && from.gain < before);
-    at(end - 20);
+    at(end - Route.fade / 2 + 1e-6);
     assert.equal(from.paused, true);
-    assert.equal(to.gain, 0);
+    assert.ok(to.gain < 1e-10);
     assert.equal(to.starts.at(-1), seek);
-    at(end - 10);
+    at(end - Route.fade * .25);
     const rising = to.gain;
     assert.ok(rising > 0);
     at(end);
     assert.ok(to.gain > rising);
   }
   normal.currentTime = 16;
-  transition(200, normal, holiday, cue);
-  holiday.currentTime = cue + 24;
-  transition(600, holiday, normal, 16);
+  transition(sections[0].end, normal, holiday, 0);
+  holiday.currentTime = 24;
+  transition(sections[1].end, holiday, normal, 16);
   normal.currentTime = 31;
-  transition(800, normal, holiday, cue);
+  transition(sections[2].end, normal, holiday, 0);
+  assert.deepEqual(holiday.starts, [0,0]);
 });
 
 test('切到后台暂停，回到前台仅恢复当前曲目', () => {
   const {normal, holiday, music, at} = setup();
-  at(205);
-  holiday.currentTime = cue + 5;
+  at(Route.regular + 5);
+  holiday.currentTime = 5;
   music.visibility(true);
   assert.ok(normal.paused && holiday.paused);
   music.visibility(false);
   assert.ok(normal.paused && !holiday.paused);
-  assert.equal(holiday.currentTime, cue + 5);
+  assert.equal(holiday.currentTime, 5);
 });
 
 test('换歌途中撞击从当前音量淡出，结算保持静音，重开从普通曲开头播放', () => {
   const {normal, holiday, music, game, at} = setup();
   normal.currentTime = 16;
-  at(190);
+  at(Route.regular - Route.fade * .25);
   const before = holiday.gain;
   game.mode = 'over';
   game.phase = 0;
@@ -109,18 +115,19 @@ test('换歌途中撞击从当前音量淡出，结算保持静音，重开从�
 });
 
 test('没有音源仍能开跑、换图和结算', () => {
-  const music = new GameMusic(null, null, cue);
+  const music = new GameMusic(null, null);
   const game = {mode: 'run', phase: 2, run: new Run(1280, () => 0)};
   music.start();
-  game.run.distance = 205 * 44;
+  game.run.distance = (Route.regular + 5) * 44;
   music.update(game);
   music.visibility(true);
   music.visibility(false);
   music.update({...game, mode: 'over', phase: .38});
 });
 
-test('正式版完整内嵌两首 M4A，普通曲从头播放，圣诞曲从副歌切入', () => {
+test('正式版完整内嵌两首 M4A，移除指定起播位置的属性', () => {
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  assert.ok(!html.includes('data-cue'), '正式版仍有旧的起播位置属性');
   const tracks = html.match(/<audio\b[^>]*>/g) || [];
   for (const name of ['normal', 'holiday']) {
     const tag = tracks.find(s => s.includes('id="' + name + 'Music"'));
@@ -132,8 +139,5 @@ test('正式版完整内嵌两首 M4A，普通曲从头播放，圣诞曲从副�
     };
     const digest = createHash('sha256').update(data,'base64').digest('hex');
     assert.equal(digest,expected[name], name + ' 与原文件不一致');
-    const start = Number(tag.match(/\bdata-cue="([^"]+)"/)?.[1]);
-    if (name === 'normal') assert.equal(start, 0);
-    else assert.ok(start >= 82 && start <= 85, '圣诞曲切入时间不在副歌附近');
   }
 });
